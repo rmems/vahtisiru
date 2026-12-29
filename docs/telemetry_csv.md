@@ -56,8 +56,11 @@ Implemented in [`src/telemetry_csv.rs`](../src/telemetry_csv.rs):
    They do not abort the load.
 4. **Replay.** `row_for_tick(tick, rows)` uses `rows[tick % len]` and
    rewrites `timestamp_ms` to `tick + 1` so tick-indexed consumers join
-   1-to-1 regardless of the CSV's absolute timestamps. An empty row list
-   returns `None`. Synthetic fallback is **not** part of this contract.
+   1-to-1 regardless of the CSV's absolute timestamps. It returns `None` for
+   empty rows or if the one-based timestamp cannot fit in a `u64`. On 64-bit
+   targets, tick `u64::MAX - 1` yields timestamp `u64::MAX` and tick
+   `u64::MAX` yields `None`. The sensor fields are copied unchanged.
+   Synthetic fallback is outside this contract.
 
 Producers should call `parse_csv` / `load_csv` (or `format_csv` then
 `parse_csv`) and require `LoadResult::has_usable_rows()` before publishing

@@ -14,6 +14,8 @@ use vahtisiru_telemetry_csv as contract;
 
 const HEADER: &str = "timestamp_ms,gpu_temp_c,gpu_power_w,cpu_tctl_c,cpu_package_power_w";
 
+const REPLAY_ROWS: &str = "111,10.0,100.0,20.0,200.0\n222,30.0,300.0,40.0,400.0\n";
+
 const CASES: &[&str] = &[
     "",
     "   \n\n",
@@ -131,18 +133,46 @@ fn row_values_match_relay_copy() {
 
 #[test]
 fn row_for_tick_matches_relay_copy() {
-    let csv = format!("{HEADER}\n111,10.0,100.0,20.0,200.0\n222,30.0,300.0,40.0,400.0\n");
+    let csv = format!("{HEADER}\n{REPLAY_ROWS}");
     let ours = contract::parse_csv(&csv).unwrap();
     let theirs = relay_copy::parse_csv(&csv).unwrap();
     assert!(contract::row_for_tick(0, &[]).is_none());
     assert!(relay_copy::row_for_tick(0, &[]).is_none());
-    for tick in 0..8 {
+    for tick in [0, 1, 2, 3] {
         let a = contract::row_for_tick(tick, &ours.rows).unwrap();
         let b = relay_copy::row_for_tick(tick, &theirs.rows).unwrap();
-        assert_eq!(a.timestamp_ms, b.timestamp_ms, "tick {tick}");
-        assert_eq!(a.gpu_temp_c, b.gpu_temp_c, "tick {tick}");
-        assert_eq!(a.timestamp_ms, tick as u64 + 1, "tick {tick} rewrite");
+        let expected = contract::TelemetryCsvRow {
+            timestamp_ms: tick as u64 + 1,
+            ..ours.rows[tick % 2]
+        };
+        assert_eq!(a, expected, "tick {tick}");
+        assert!(row_eq(&expected, &b), "relay copy at tick {tick}");
     }
+}
+
+#[cfg(target_pointer_width = "64")]
+#[test]
+fn row_for_tick_rejects_unrepresentable_timestamp() {
+    let csv = format!("{HEADER}\n{REPLAY_ROWS}");
+    let ours = contract::parse_csv(&csv).unwrap();
+    let theirs = relay_copy::parse_csv(&csv).unwrap();
+    let last = usize::MAX - 1;
+    let expected = contract::TelemetryCsvRow {
+        timestamp_ms: u64::MAX,
+        ..ours.rows[0]
+    };
+    assert_eq!(contract::row_for_tick(last, &ours.rows), Some(expected));
+    assert!(row_eq(
+        &expected,
+        &relay_copy::row_for_tick(last, &theirs.rows).unwrap()
+    ));
+    assert_eq!(
+        (
+            contract::row_for_tick(usize::MAX, &ours.rows),
+            relay_copy::row_for_tick(usize::MAX, &theirs.rows)
+        ),
+        (None, None)
+    );
 }
 
 #[test]
