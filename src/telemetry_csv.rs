@@ -255,15 +255,16 @@ pub fn load_csv(path: &Path) -> Result<LoadResult, TelemetryCsvError> {
 /// `tick + 1` so a 1-to-1 join against tick-indexed consumers stays stable
 /// regardless of the CSV's absolute timestamps.
 ///
-/// Empty `rows` returns [`None`]. Synthetic fallback is *not* part of this
-/// contract (that lives in corinth's example-support env-truth surface).
+/// Returns [`None`] for empty rows or when `tick + 1` cannot be represented as
+/// a `u64` (for example, tick `u64::MAX` on 64-bit targets).
+/// Synthetic fallback is outside this contract.
 #[must_use]
 pub fn row_for_tick(tick: usize, rows: &[TelemetryCsvRow]) -> Option<TelemetryCsvRow> {
     if rows.is_empty() {
         return None;
     }
     let mut row = rows[tick % rows.len()];
-    row.timestamp_ms = u64::try_from(tick).unwrap_or(u64::MAX).saturating_add(1);
+    row.timestamp_ms = u64::try_from(tick).ok()?.checked_add(1)?;
     Some(row)
 }
 

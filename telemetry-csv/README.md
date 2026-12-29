@@ -60,7 +60,8 @@ println!("{} rows, {} skipped", result.rows.len(), result.skipped);
 Semantics: whitespace-only lines are ignored; malformed data rows (wrong
 field count, non-numeric, `NaN`/±`inf`) are skipped and counted in
 `LoadResult.skipped`; `row_for_tick` replays rows with `timestamp_ms`
-rewritten to `tick + 1`.
+rewritten to `tick + 1`. It returns `None` for empty rows or if that
+timestamp cannot fit in a `u64`.
 
 ## License
 

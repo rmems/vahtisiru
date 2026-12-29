@@ -34,7 +34,8 @@ downstream producers may vendor this directory:
 5. **Fields are required.** A missing sensor is a malformed row, not `None`
    (unlike the live `TelemetrySample` contract in `src/telemetry.rs`).
 6. **Replay.** `row_for_tick(tick, rows)` returns `rows[tick % len]` with
-   `timestamp_ms` rewritten to `tick + 1`; an empty row list returns `None`.
+   `timestamp_ms` rewritten to `tick + 1`. It returns `None` for empty rows
+   or if that timestamp cannot fit in a `u64`.
 7. Individual CSV fields are **not** trimmed; only whole lines are.
 
 ## Fixture table
